@@ -1,0 +1,176 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Verified email-based admin check (zero DB reads, safe inside allow list)
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in [
+          'joelgomeselduque@gmail.com',
+          'conecteamcenter@gmail.com'
+        ];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.whatsappNumber is string && data.whatsappNumber.size() >= 6 && data.whatsappNumber.size() <= 30 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+        data.studentWhatsapp is string && data.studentWhatsapp.size() >= 6 && data.studentWhatsapp.size() <= 30 &&
+        data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 32 &&
+        data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 240 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 240 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 100 &&
+        data.schoolClass is string && data.schoolClass.size() >= 2 && data.schoolClass.size() <= 40 &&
+        data.courseTrack is string && data.courseTrack.size() >= 2 && data.courseTrack.size() <= 120 &&
+        data.levelLabel is string && data.levelLabel.size() >= 2 && data.levelLabel.size() <= 40 &&
+        data.totalPages is int && data.totalPages >= 1 && data.totalPages <= 100 &&
+        data.priceKz is int && data.priceKz >= 0 && data.priceKz <= 1000000 &&
+        data.orderCodeToken is string && data.orderCodeToken.size() >= 10 && data.orderCodeToken.size() <= 2000 &&
+        data.pdfStatus in ['PENDENTE', 'LIBERADO', 'BLOQUEADO'] &&
+        (!('releaseCode' in data) || (data.releaseCode is string && data.releaseCode.size() <= 32)) &&
+        (!('proofSummary' in data) || (data.proofSummary is string && data.proofSummary.size() <= 600)) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.orderOwnerId is string && data.orderOwnerId.size() >= 1 && data.orderOwnerId.size() <= 128 &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+        data.senderRole in ['ALUNO', 'ADMIN'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        data.messageType in ['CHAT', 'COMPROVATIVO', 'LIBERACAO', 'BLOQUEIO'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // Student profiles (strict owner or admin isolation)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'fullName', 'whatsappNumber', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'whatsappNumber', 'email', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'whatsappNumber', 'email', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Academic work orders
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(orderId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().pdfStatus == 'PENDENTE' &&
+        !('releaseCode' in incoming()) &&
+        !('adminNote' in incoming()) &&
+        incoming().keys().hasAll([
+          'userId', 'studentName', 'studentWhatsapp', 'orderNumber',
+          'topic', 'title', 'subject', 'schoolClass', 'courseTrack',
+          'levelLabel', 'totalPages', 'priceKz', 'orderCodeToken',
+          'pdfStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'studentName', 'studentWhatsapp', 'orderNumber',
+          'topic', 'title', 'subject', 'schoolClass', 'courseTrack',
+          'levelLabel', 'totalPages', 'priceKz', 'orderCodeToken',
+          'pdfStatus', 'proofSummary', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidWorkOrder(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(orderId) &&
+        isValidWorkOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().orderCodeToken == existing().orderCodeToken &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['pdfStatus', 'releaseCode', 'adminNote', 'updatedAt'])
+          ) ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().pdfStatus != 'BLOQUEADO' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['proofSummary', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(orderId);
+
+      // Internal chat messages per order
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(orderId) && isValidId(messageId) &&
+          (existing().orderOwnerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (existing().orderOwnerId == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(orderId) &&
+          isValidId(messageId) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().keys().hasAll(['orderOwnerId', 'senderId', 'senderName', 'senderRole', 'text', 'messageType', 'createdAt']) &&
+          incoming().keys().hasOnly(['orderOwnerId', 'senderId', 'senderName', 'senderRole', 'text', 'messageType', 'createdAt']) &&
+          isValidChatMessage(incoming()) &&
+          exists(/databases/$(database)/documents/orders/$(orderId)) &&
+          get(/databases/$(database)/documents/orders/$(orderId)).data.userId == incoming().orderOwnerId &&
+          (
+            (isAdmin() && incoming().senderRole == 'ADMIN') ||
+            (!isAdmin() && incoming().senderRole == 'ALUNO' && incoming().orderOwnerId == request.auth.uid && incoming().messageType in ['CHAT', 'COMPROVATIVO'])
+          );
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

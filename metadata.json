@@ -1,0 +1,6 @@
+{
+  "name": "Conecteam School",
+  "description": "Aplicação escolar em português de Angola (1.ª à 13.ª classe, incluindo IMAG, PUNIV, Saúde e Cursos Técnicos) com planeamento e redação académica por IA, exportação de PDF ABNT protegido por cifra e libertação via WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

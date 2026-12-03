@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Conecteam School</string>
+    <string name="app_subtitle">A tua base académica em Angola · 1.ª à 13.ª Classe</string>
+    <string name="footer_contacts">WhatsApp 951449579 · conecteamcenter@gmail.com</string>
+    <string name="ad_placeholder_text">Anuncie aqui · WhatsApp 951449579</string>
+    <string name="abnt_warning">Dica de mentor: Confere sempre as referências bibliográficas junto do teu manual escolar ou professor antes da entrega — o sucesso começa no rigor!</string>
+    <string name="ai_firebase_notice">Modo de demonstração académica: O conteúdo foi estruturado offline com base de estudo. Ativa a ligação em nuvem para geração completa com IA.</string>
+</resources>

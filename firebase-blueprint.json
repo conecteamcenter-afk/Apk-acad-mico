@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student profile stored per Google Auth UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "fullName": { "type": "string", "description": "Student full name." },
+        "whatsappNumber": { "type": "string", "description": "Angola WhatsApp (+244 9XXXXXXXX)." },
+        "email": { "type": "string", "description": "Optional email address." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "fullName", "whatsappNumber", "createdAt", "updatedAt"]
+    },
+    "WorkOrder": {
+      "title": "WorkOrder",
+      "description": "Academic work order queued in arrival order with topic and PDF release state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner student Auth UID." },
+        "studentName": { "type": "string", "description": "Student display name." },
+        "studentWhatsapp": { "type": "string", "description": "Student WhatsApp number." },
+        "orderNumber": { "type": "string", "description": "Unique order identifier CS-XXXXXX." },
+        "topic": { "type": "string", "description": "Work topic/theme (Tema)." },
+        "title": { "type": "string", "description": "Academic title." },
+        "subject": { "type": "string", "description": "Subject name." },
+        "schoolClass": { "type": "string", "description": "School grade 1.a to 13.a Classe." },
+        "courseTrack": { "type": "string", "description": "Education track (Ensino Geral, IMAG, PUNIV, Saude, Tecnicos)." },
+        "levelLabel": { "type": "string", "description": "Work depth level label." },
+        "totalPages": { "type": "integer", "description": "Total A4 pages." },
+        "priceKz": { "type": "integer", "description": "Order price in Kwanzas." },
+        "orderCodeToken": { "type": "string", "description": "RSA-OAEP protected release token." },
+        "pdfStatus": { "type": "string", "enum": ["PENDENTE", "LIBERADO", "BLOQUEADO"], "description": "PDF release status controlled by admin." },
+        "releaseCode": { "type": "string", "description": "16-char release code populated when admin releases PDF." },
+        "proofSummary": { "type": "string", "description": "Optional AI proof verification summary." },
+        "adminNote": { "type": "string", "description": "Optional admin decision note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp for arrival order (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId", "studentName", "studentWhatsapp", "orderNumber",
+        "topic", "title", "subject", "schoolClass", "courseTrack",
+        "levelLabel", "totalPages", "priceKz", "orderCodeToken",
+        "pdfStatus", "createdAt", "updatedAt"
+      ]
+    },
+    "OrderChatMessage": {
+      "title": "OrderChatMessage",
+      "description": "Internal chat message scoped to a specific work order.",
+      "type": "object",
+      "properties": {
+        "orderOwnerId": { "type": "string", "description": "Denormalized student UID who owns the parent order." },
+        "senderId": { "type": "string", "description": "Firebase Auth UID of the message author." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "senderRole": { "type": "string", "enum": ["ALUNO", "ADMIN"], "description": "Role of sender." },
+        "text": { "type": "string", "description": "Chat message body." },
+        "messageType": { "type": "string", "enum": ["CHAT", "COMPROVATIVO", "LIBERACAO", "BLOQUEIO"], "description": "Message category." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp for chronological chat order (FieldValue.serverTimestamp())." }
+      },
+      "required": ["orderOwnerId", "senderId", "senderName", "senderRole", "text", "messageType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile documents."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/WorkOrder" },
+      "description": "Academic work orders ordered by arrival time and topic, with admin PDF release/block state."
+    },
+    "/orders/{orderId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/OrderChatMessage" },
+      "description": "Internal chat thread between student and Conecteam administration for each work order."
+    }
+  }
+}
